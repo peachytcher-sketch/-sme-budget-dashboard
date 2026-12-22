@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบควบคุมงบประมาณโครงการห้องเรียนพิเศษ SME (2.5 ล้านบาท)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-hover: #1e40af;
+      --primary-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --warning: #b45309;
+      --warning-bg: #fef9c3;
+      --warning-border: #fde047;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --danger-border: #fca5a5;
+      --radius: 12px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 40;
+    }
+
+    .brand {
+      padding: 20px 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .brand h1 {
+      font-size: 1.05rem;
+      margin: 0 0 4px 0;
+      font-weight: 700;
+      color: #fff;
+    }
+    .brand p {
+      margin: 0;
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .nav-list {
+      padding: 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+    }
+
+    .nav-btn {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: #cbd5e1;
+      padding: 11px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .nav-btn.active { background: var(--primary); color: #fff; font-weight: 600; }
+
+    .sidebar-footer {
+      padding: 14px 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 0.78rem;
+      color: #94a3b8;
+    }
+    .sync-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #94a3b8;
+      margin-right: 6px;
+    }
+    .sync-dot.ok { background: #10b981; }
+    .sync-dot.err { background: #ef4444; }
+    .sync-dot.busy { background: #f59e0b; }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .menu-toggle {
+      display: none;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+    .page-title {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 700;
+    }
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .content {
+      padding: 20px 24px 40px;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .page-view { display: none; }
+    .page-view.active { display: block; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { background: #047857; }
+    .btn-outline { background: var(--surface); border-color: var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--surface-2); }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-sm { padding: 5px 10px; font-size: 0.82rem; }
+
+    /* Cards & Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .kpi-label {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    .kpi-value {
+      font-size: 1.55rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .kpi-sub {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .kpi-card.blue { border-left: 4px solid var(--primary); }
+    .kpi-card.green { border-left: 4px solid var(--success); }
+    .kpi-card.amber { border-left: 4px solid #f59e0b; }
+    .kpi-card.slate { border-left: 4px solid #475569; }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+    .chart-box {
+      position: relative;
+      height: 300px;
+      width: 100%;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      background: var(--surface);
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f1f5f9;
+      font-weight: 700;
+      color: #334155;
+      white-space: nowrap;
+    }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+    tr.row-warn { background: var(--warning-bg); }
+    tr.row-danger { background: var(--danger-bg); }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-ok { background: var(--success-soft); color: var(--success); }
+    .badge-wait { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-border); }
+    .badge-danger { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger-border); }
+    .badge-cancel { background: #f1f5f9; color: #475569; }
+
+    /* Forms */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .form-group { display: flex; flex-direction: column; gap: 5px; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 0.88rem; font-weight: 600; color: #334155; }
+    input[type="text"], input[type="number"], input[type="date"], input[type="url"], select, textarea {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid rgba(29, 78, 216, 0.2);
+      border-color: var(--primary);
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 0;
+    }
+    .chip-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 999px;
+      background: #f8fafc;
+      font-size: 0.86rem;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+    .chip-label input { accent-color: var(--primary); }
+    .chip-label:has(input:checked) {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+    .alert-box.info { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+    .alert-box.success { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .alert-box.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+    pre.code-box {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 14px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      max-height: 320px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      z-index: 100;
+      display: none;
+    }
+    .toast.show { display: block; }
+
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .charts-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        left: -270px;
+        transition: left 0.2s ease;
+      }
+      .sidebar.open { left: 0; }
+      .menu-toggle { display: inline-flex; }
+      .form-grid { grid-template-columns: 1fr; }
+      .kpi-grid { grid-template-columns: 1fr; }
+      .content { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <h1>งบประมาณห้องเรียนพิเศษ SME</h1>
+        <p>รวมงบ 2,500,000 บาท (SME-01 ถึง SME-15)</p>
+      </div>
+      <nav class="nav-list" id="navList">
+        <button class="nav-btn active" data-page="dashboard" onclick="showPage('dashboard')">📊 Dashboard ภาพรวม</button>
+        <button class="nav-btn" data-page="expense" onclick="showPage('expense')">📝 บันทึกการเบิกจ่าย</button>
+        <button class="nav-btn" data-page="history" onclick="showPage('history')">📜 ประวัติการเบิกจ่าย</button>
+        <button class="nav-btn" data-page="activities" onclick="showPage('activities')">📋 จัดการกิจกรรม</button>
+        <button class="nav-btn" data-page="settings" onclick="showPage('settings')">⚙️ ตั้งค่าระบบ / ซิงค์</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div><span class="sync-dot" id="syncDot"></span><span id="syncStatusText">โหมดใช้งานในเครื่อง</span></div>
+        <div style="margin-top:4px;">วันที่อ้างอิง: <strong id="refDateLabel">2026-12-22</strong></div>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <div class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" onclick="toggleSidebar()" aria-label="เมนู">☰</button>
+          <h2 class="page-title" id="pageTitle">Dashboard สรุปภาพรวม</h2>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-outline btn-sm" onclick="syncFromSheet()">↻ ดึงข้อมูล (GET)</button>
+          <button class="btn btn-primary btn-sm" onclick="showPage('expense')">+ บันทึกเบิกจ่าย</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Page 1: Dashboard -->
+        <section class="page-view active" id="page-dashboard">
+          <div class="kpi-grid">
+            <div class="kpi-card blue">
+              <div class="kpi-label">งบประมาณที่ได้รับจัดสรร</div>
+              <div class="kpi-value" id="kpiTotal">2,500,000.00</div>
+              <div class="kpi-sub">บาท (15 กิจกรรม SME)</div>
+            </div>
+            <div class="kpi-card green">
+              <div class="kpi-label">เบิกจ่ายแล้ว</div>
+              <div class="kpi-value" id="kpiPaid">0.00</div>
+              <div class="kpi-sub" id="kpiPaidPct">0.0% ของงบรวม</div>
+            </div>
+            <div class="kpi-card amber">
+              <div class="kpi-label">รอส่งเอกสารสรุป</div>
+              <div class="kpi-value" id="kpiPending">0.00</div>
+              <div class="kpi-sub" id="kpiPendingCount">0 รายการรอดำเนินการ</div>
+            </div>
+            <div class="kpi-card slate">
+              <div class="kpi-label">คงเหลือสุทธิ</div>
+              <div class="kpi-value" id="kpiRemaining">2,500,000.00</div>
+              <div class="kpi-sub">หักเบิกจ่ายแล้วและรอส่งเอกสารสรุป</div>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="card" style="margin-bottom:0;">
+              <div class="card-header">
+                <h3 class="card-title">งบประมาณรายกิจกรรม (SME-01 ถึง SME-15)</h3>
+              </div>
+              <div class="chart-box">
+                <canvas id="barChart"></canvas>
+              </div>
+            </div>
+            <div class="card" style="margin-bottom:0;">
+              <div class="card-header">
+                <h3 class="card-title">สัดส่วนการใช้งบประมาณ</h3>
+              </div>
+              <div class="chart-box">
+                <canvas id="donutChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:20px;">
+            <div class="card-header">
+              <h3 class="card-title">สรุปงบประมาณรายกิจกรรม (15 กิจกรรม)</h3>
+              <button class="btn btn-outline btn-sm" onclick="exportSummaryCSV()">⬇ ส่งออก CSV</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>รหัส</th>
+                    <th>ชื่อกิจกรรมย่อย</th>
+                    <th>ผู้รับผิดชอบ</th>
+                    <th class="num">งบจัดสรร (บาท)</th>
+                    <th class="num">เบิกจ่ายแล้ว (บาท)</th>
+                    <th class="num">รอส่งเอกสารสรุป (บาท)</th>
+                    <th class="num">คงเหลือ (บาท)</th>
+                    <th class="num">% ใช้จ่าย</th>
+                  </tr>
+                </thead>
+                <tbody id="summaryTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">แจ้งเตือนรายการสถานะ “รอส่งเอกสารสรุป”</h3>
+              <div style="font-size:0.84rem; color:var(--muted);">
+                <span class="badge badge-wait">≤ 15 วัน</span>
+                <span class="badge badge-danger">&gt; 15 วัน</span>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>วันที่ดำเนินการ</th>
+                    <th>รหัส</th>
+                    <th>กิจกรรม</th>
+                    <th>รายการ</th>
+                    <th>ผู้เบิก</th>
+                    <th class="num">จำนวนเงิน (บาท)</th>
+                    <th class="num">ผ่านมาแล้ว (วัน)</th>
+                    <th>ระดับแจ้งเตือน</th>
+                  </tr>
+                </thead>
+                <tbody id="alertTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Page 2: Expense Entry -->
+        <section class="page-view" id="page-expense">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">บันทึกรายการเบิกจ่ายใหม่</h3>
+            </div>
+            <form id="expenseForm" onsubmit="handleExpenseSubmit(event)">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="exDate">วันที่เบิกจ่าย / ดำเนินการ</label>
+                  <input type="date" id="exDate" required />
+                </div>
+                <div class="form-group">
+                  <label for="exDocNo">เลขที่เอกสาร (รันอัตโนมัติ)</label>
+                  <input type="text" id="exDocNo" readonly style="background:#f1f5f9; color:#475569;" placeholder="SME-2570-001" />
+                </div>
+                <div class="form-group full">
+                  <label for="exCode">กิจกรรม (SME-01 ถึง SME-15)</label>
+                  <select id="exCode" required></select>
+                </div>
+                <div class="form-group full">
+                  <label for="exDesc">รายละเอียดรายการเบิกจ่าย</label>
+                  <input type="text" id="exDesc" placeholder="เช่น ค่าวัสดุฝึกปฏิบัติการ, ค่าวิทยากร" required />
+                </div>
+                <div class="form-group">
+                  <label for="exCategory">หมวดรายจ่าย</label>
+                  <select id="exCategory">
+                    <option value="ค่าตอบแทน">ค่าตอบแทน</option>
+                    <option value="ค่าใช้สอย">ค่าใช้สอย</option>
+                    <option value="ค่าวัสดุ">ค่าวัสดุ</option>
+                    <option value="ค่าครุภัณฑ์/สื่อ">ค่าครุภัณฑ์/สื่อ</option>
+                    <option value="อื่น ๆ">อื่น ๆ</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="exAmount">จำนวนเงิน (บาท)</label>
+                  <input type="number" id="exAmount" min="0" step="0.01" placeholder="0.00" required />
+                </div>
+                <div class="form-group">
+                  <label for="exStatus">สถานะเอกสาร</label>
+                  <select id="exStatus">
+                    <option value="รอส่งเอกสารสรุป">รอส่งเอกสารสรุป</option>
+                    <option value="เบิกจ่ายแล้ว">เบิกจ่ายแล้ว</option>
+                    <option value="ยกเลิก">ยกเลิก</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="exNote">ผู้เบิก</label>
+                  <input type="text" id="exNote" placeholder="ระบุชื่อผู้เบิกหรือผู้รับผิดชอบ" />
+                </div>
+                <div class="form-group full">
+                  <label>กลุ่มเป้าหมาย (เลือกได้หลายรายการ)</label>
+                  <div class="chip-group" id="targetGroup">
+                    <label class="chip-label"><input type="checkbox" value="ม.1" /> ม.1</label>
+                    <label class="chip-label"><input type="checkbox" value="ม.2" /> ม.2</label>
+                    <label class="chip-label"><input type="checkbox" value="ม.3" /> ม.3</label>
+                    <label class="chip-label"><input type="checkbox" value="ม.4" /> ม.4</label>
+                    <label class="chip-label"><input type="checkbox" value="ม.5" /> ม.5</label>
+                    <label class="chip-label"><input type="checkbox" value="ม.6" /> ม.6</label>
+                    <label class="chip-label"><input type="checkbox" value="นักเรียนที่สนใจ" /> นักเรียนที่สนใจ</label>
+                    <label class="chip-label"><input type="checkbox" value="ครูและบุคลากร" /> ครูและบุคลากร</label>
+                    <label class="chip-label"><input type="checkbox" value="ผู้ปกครอง/ชุมชน" /> ผู้ปกครอง/ชุมชน</label>
+                  </div>
+                </div>
+              </div>
+              <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+                <button type="submit" class="btn btn-primary">💾 บันทึกรายการ</button>
+                <button type="reset" class="btn btn-outline">ล้างฟอร์ม</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Page 3: History -->
+        <section class="page-view" id="page-history">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">ประวัติการเบิกจ่ายทั้งหมด</h3>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <input type="text" id="historySearch" placeholder="ค้นหารหัส/รายการ/กลุ่มเป้าหมาย..." oninput="renderHistory()" style="width:230px;" />
+                <select id="historyStatusFilter" onchange="renderHistory()" style="width:170px;">
+                  <option value="">ทุกสถานะ</option>
+                  <option value="รอส่งเอกสารสรุป">รอส่งเอกสารสรุป</option>
+                  <option value="เบิกจ่ายแล้ว">เบิกจ่ายแล้ว</option>
+                  <option value="ยกเลิก">ยกเลิก</option>
+                </select>
+                <button class="btn btn-outline btn-sm" onclick="exportExpensesCSV()">⬇ CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>วันที่</th>
+                    <th>เลขที่เอกสาร</th>
+                    <th>รหัส</th>
+                    <th>รายการ</th>
+                    <th>กลุ่มเป้าหมาย</th>
+                    <th>ผู้เบิก</th>
+                    <th class="num">จำนวนเงิน</th>
+                    <th>สถานะ</th>
+                    <th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="historyTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Page 4: Activities -->
+        <section class="page-view" id="page-activities">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">รายการกิจกรรมทั้ง 15 กิจกรรม (SME-01 ถึง SME-15)</h3>
+              <button class="btn btn-primary btn-sm" onclick="syncToSheet()">↑ ส่งข้อมูลไปชีต (POST)</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>รหัส</th>
+                    <th>ชื่อกิจกรรมย่อย</th>
+                    <th>ผู้รับผิดชอบ</th>
+                    <th class="num">งบจัดสรร (บาท)</th>
+                    <th>หมายเหตุ</th>
+                  </tr>
+                </thead>
+                <tbody id="activitiesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Page 5: Settings -->
+        <section class="page-view" id="page-settings">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">เชื่อมต่อ Google Sheet (Apps Script Web App URL)</h3>
+            </div>
+            <div class="alert-box info">
+              วาง <strong>Web App URL ที่ลงท้ายด้วย <code>/exec</code></strong> จาก Google Apps Script ของไฟล์ <em>ระบบควบคุมงบประมาณโครงการห้องเรียนพิเศษ (2.5 ล้านบาท)</em> แล้วกดทดสอบดึงข้อมูล (GET) ได้เลย
+            </div>
+            <div class="form-grid">
+              <div class="form-group full">
+                <label for="gasUrl">Web App URL (/exec)</label>
+                <input type="url" id="gasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+              </div>
+              <div class="form-group">
+                <label for="autoSyncToggle">ซิงค์อัตโนมัติ (Auto-Sync)</label>
+                <select id="autoSyncToggle" onchange="saveSettings()">
+                  <option value="off">ปิด</option>
+                  <option value="60">เปิด (ดึงข้อมูลทุก 60 วินาที)</option>
+                  <option value="120">เปิด (ดึงข้อมูลทุก 120 วินาที)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="refDateInput">วันที่อ้างอิงคำนวณวันแจ้งเตือน</label>
+                <input type="date" id="refDateInput" onchange="saveSettings()" />
+              </div>
+            </div>
+            <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+              <button class="btn btn-primary" onclick="saveSettings(true)">💾 บันทึกการตั้งค่า</button>
+              <button class="btn btn-success" onclick="syncFromSheet()">↻ ทดสอบดึงข้อมูล (GET)</button>
+              <button class="btn btn-outline" onclick="syncToSheet()">↑ ส่งข้อมูลขึ้นชีต (POST)</button>
+              <button class="btn btn-outline" onclick="exportBackupJSON()">⬇ สำรองข้อมูล JSON</button>
+            </div>
+            <div id="settingsStatusMsg" style="margin-top:12px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">โค้ด Google Apps Script (<code>doGet</code> / <code>doPost</code>)</h3>
+              <button class="btn btn-outline btn-sm" onclick="copyGasCode()">คัดลอกโค้ด</button>
+            </div>
+            <pre class="code-box" id="gasCodeBlock"></pre>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_PREFIX = 'sme_budget_v3_2026_';
+    const KEY_URL = STORAGE_PREFIX + 'gas_url';
+    const KEY_AUTO = STORAGE_PREFIX + 'auto_sync';
+    const KEY_REF = STORAGE_PREFIX + 'ref_date';
+    const KEY_ACTIVITIES = STORAGE_PREFIX + 'activities';
+    const KEY_EXPENSES = STORAGE_PREFIX + 'expenses';
+
+    const DEFAULT_ACTIVITIES = [
+      { code: 'SME-01', name: 'กิจกรรมพัฒนา ปรับปรุงหลักสูตรห้องเรียน SME และจัดทำแผนดำเนินงานโครงการ', owner: 'ฝ่ายวิชาการ และฝ่ายงบประมาณ', budget: 52880, note: 'จัด 2 รุ่น ภาคเรียนที่ 1 และ 2' },
+      { code: 'SME-02', name: 'กิจกรรมพัฒนาครูห้องเรียน SME', owner: 'ฝ่ายบุคคล', budget: 164000, note: 'จ้างครูต่างชาติรายภาคเรียน' },
+      { code: 'SME-03', name: 'กิจกรรมประชุมนักเรียน ครู และผู้ปกครองห้องเรียน SME', owner: 'ครูสุวิมล เล็มและ', budget: 18200, note: 'ฟิสิกส์ เคมี ชีววิทยา' },
+      { code: 'SME-04', name: 'กิจกรรมปรับพื้นฐาน สอนเสริม เพิ่มเติมความรู้', owner: 'ฝ่ายวิชาการ', budget: 61600, note: 'สอวน. และงานศิลปหัตถกรรม' },
+      { code: 'SME-05', name: 'กิจกรรมยกผลสัมฤทธิ์ทางการเรียน (SME)', owner: 'ครูอามา ขวดหรีม', budget: 401000, note: 'ชุดหุ่นยนต์และอุปกรณ์ IoT' },
+      { code: 'SME-06', name: 'กิจกรรมส่งเสริมศักยภาพผู้เรียนสู่ความเป็นเลิศทางวิชาการ', owner: 'ครู SME', budget: 113040, note: 'ระดับชั้น ม.5 - ม.6' },
+      { code: 'SME-07', name: 'กิจกรรมค่ายการเรียนรู้ปฏิบัติการเชิงวิทยาศาสตร์', owner: 'กลุ่มสาระวิทยาศาสตร์ฯ', budget: 236640, note: 'ทัศนศึกษาเชิงวิชาการ' },
+      { code: 'SME-08', name: 'กิจกรรมค่ายส่งเสริมผู้มีความสามารถพิเศษด้านวิทยาศาสตร์', owner: 'กลุ่มสาระวิทยาศาสตร์ฯ', budget: 177600, note: 'อุปกรณ์ Smart Classroom' },
+      { code: 'SME-09', name: 'กิจกรรมค่ายส่งเสริมผู้มีความสามารถพิเศษด้านคณิตศาสตร์', owner: 'กลุ่มสาระคณิตศาสตร์', budget: 177600, note: 'ทุนสนับสนุนโครงงานนักเรียน' },
+      { code: 'SME-10', name: 'กิจกรรมค่ายส่งเสริมผู้มีความสามารถพิเศษด้านภาษาอังกฤษ', owner: 'กลุ่มสาระภาษาต่างประเทศ', budget: 177600, note: 'อบรมช่วงปิดภาคเรียน' },
+      { code: 'SME-11', name: 'กิจกรรมอบรมพัฒนาศักยภาพการเรียนรู้ของนักเรียน', owner: 'ครูโรงเรียนมัธยมเกาะหมาก', budget: 112800, note: 'มุมค้นคว้าห้องเรียนพิเศษ' },
+      { code: 'SME-12', name: 'กิจกรรมค่ายบูรณาการวิทยาศาสตร์ คณิตศาสตร์ และภาษาอังกฤษและค่ายอื่น ๆ', owner: 'ครูพัชนี ชอบธรรม', budget: 193680, note: 'อบรมสัมมนาและศึกษาดูงานครู' },
+      { code: 'SME-13', name: 'กิจกรรมค่ายเตรียมความพร้อมเข้าศึกษาต่อ', owner: 'ครูธนธร ชาติกระพันธุ์', budget: 212480, note: 'ปฐมนิเทศนักเรียนใหม่' },
+      { code: 'SME-14', name: 'กิจกรรมศึกษาแหล่งเรียนรู้และเสริมสร้างประสบการณ์', owner: 'ครู SME', budget: 351030, note: 'เชิญศิษย์เก่าและผู้เชี่ยวชาญ' },
+      { code: 'SME-15', name: 'จัดซื้อสื่อการสอนเพิ่มเติมสำหรับส่งเสริมความเป็นเลิศด้านวิทยาศาสตร์ คณิตศาสตร์และภาษาอังกฤษ', owner: 'ครูโรงเรียนมัธยมเกาะหมาก', budget: 49850, note: 'Open House ปลายปีการศึกษา' }
+    ];
+
+    const GAS_CODE = `const SHEET_ACTIVITIES = 'กิจกรรมทั้ง 15 กิจกรรม';
+const SHEET_EXPENSES = 'บันทึกรายการเบิกจ่าย';
+
+function doGet(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const action = (e && e.parameter && e.parameter.action) || 'all';
+    if (action === 'ping') {
+      return jsonResponse_({ ok: true, message: 'doGet ready', time: new Date().toISOString() });
+    }
+    return jsonResponse_({
+      ok: true,
+      updatedAt: new Date().toISOString(),
+      activities: readSheetObjects_(ss, SHEET_ACTIVITIES),
+      expenses: readSheetObjects_(ss, SHEET_EXPENSES)
+    });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message });
+  }
+}
+
+function doPost(e) {
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    if (body.action === 'addExpense' && body.expense) {
+      const sheet = ss.getSheetByName(SHEET_EXPENSES);
+      const ex = body.expense;
+      const nextRow = Math.max(sheet.getLastRow() + 1, 2);
+      const seqNo = 'SME-2570-' + String(nextRow - 1).padStart(3, '0');
+      sheet.appendRow([
+        ex.date || '', ex.docNo || seqNo, ex.code || '', ex.activityName || '',
+        ex.description || '', ex.category || '',
+        Array.isArray(ex.targets) ? ex.targets.join(', ') : (ex.targets || ''),
+        Number(ex.amount || 0), ex.status || 'รอส่งเอกสารสรุป', ex.requester || ex.note || ''
+      ]);
+      return jsonResponse_({ ok: true, message: 'เพิ่มรายการเบิกจ่ายเรียบร้อย', docNo: seqNo });
+    }
+    if (Array.isArray(body.expenses)) {
+      const sheet = ss.getSheetByName(SHEET_EXPENSES);
+      const lastRow = sheet.getLastRow();
+      if (lastRow > 1) sheet.getRange(2, 1, lastRow - 1, 10).clearContent();
+      const rows = body.expenses.map(ex => [
+        ex.date || '', ex.docNo || '', ex.code || '', ex.activityName || '',
+        ex.description || '', ex.category || '',
+        Array.isArray(ex.targets) ? ex.targets.join(', ') : (ex.targets || ''),
+        Number(ex.amount || 0), ex.status || 'รอส่งเอกสารสรุป', ex.note || ''
+      ]);
+      if (rows.length > 0) sheet.getRange(2, 1, rows.length, 10).setValues(rows);
+    }
+    return jsonResponse_({ ok: true, message: 'ซิงค์ข้อมูลสำเร็จ', time: new Date().toISOString() });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message });
+  }
+}
+
+function readSheetObjects_(ss, sheetName) {
+  const sheet = ss.getSheetByName(sheetName);
+  if (!sheet) return [];
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(h => String(h).trim());
+  return values.slice(1)
+    .filter(row => {
+      const firstCell = String(row[0] || '').trim();
+      const hasAny = row.some(c => c !== '' && c !== null);
+      return hasAny && firstCell !== '' && !firstCell.includes('รวมทั้งหมด');
+    })
+    .map(row => {
+      const obj = {};
+      headers.forEach((h, i) => obj[h] = row[i]);
+      return obj;
+    });
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    let activities = [];
+    let expenses = [];
+    let barChart = null;
+    let donutChart = null;
+    let autoSyncTimer = null;
+
+    const PAGE_TITLES = {
+      dashboard: 'Dashboard สรุปภาพรวม',
+      expense: 'บันทึกการเบิกจ่าย',
+      history: 'ประวัติการเบิกจ่าย',
+      activities: 'จัดการกิจกรรม (15 กิจกรรม)',
+      settings: 'ตั้งค่าระบบและการซิงค์'
+    };
+
+    function fmtMoney(n) {
+      return Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function toggleSidebar() {
+      document.getElementById('sidebar').classList.toggle('open');
+    }
+
+    function showPage(page) {
+      document.querySelectorAll('.page-view').forEach(el => el.classList.remove('active'));
+      const target = document.getElementById('page-' + page);
+      if (target) target.classList.add('active');
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.page === page);
+      });
+      document.getElementById('pageTitle').textContent = PAGE_TITLES[page] || 'ระบบควบคุมงบประมาณ';
+      window.location.hash = page;
+      document.getElementById('sidebar').classList.remove('open');
+
+      if (page === 'dashboard') {
+        renderDashboard();
+      } else if (page === 'history') {
+        renderHistory();
+      } else if (page === 'activities') {
+        renderActivities();
+      }
+    }
+
+    function getRefDate() {
+      return localStorage.getItem(KEY_REF) || '2026-12-22';
+    }
+
+    function daysDiffFromRef(dateStr) {
+      if (!dateStr) return 0;
+      const d = new Date(dateStr);
+      const ref = new Date(getRefDate());
+      if (isNaN(d.getTime()) || isNaN(ref.getTime())) return 0;
+      const diff = Math.floor((ref.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
+      return Math.max(0, diff);
+    }
+
+    function loadLocalData() {
+      try {
+        const savedAct = JSON.parse(localStorage.getItem(KEY_ACTIVITIES) || 'null');
+        const parsedSaved = Array.isArray(savedAct) ? savedAct.map(normalizeActivity).filter(Boolean) : [];
+        const savedTotal = parsedSaved.reduce((s, a) => s + Number(a.budget || 0), 0);
+        activities = (parsedSaved.length > 0 && savedTotal > 0) ? parsedSaved : DEFAULT_ACTIVITIES;
+      } catch {
+        activities = DEFAULT_ACTIVITIES;
+      }
+      try {
+        const savedExp = JSON.parse(localStorage.getItem(KEY_EXPENSES) || '[]');
+        expenses = Array.isArray(savedExp) ? savedExp : [];
+      } catch {
+        expenses = [];
+      }
+      document.getElementById('gasUrl').value = localStorage.getItem(KEY_URL) || '';
+      document.getElementById('autoSyncToggle').value = localStorage.getItem(KEY_AUTO) || 'off';
+      document.getElementById('refDateInput').value = getRefDate();
+      document.getElementById('refDateLabel').textContent = getRefDate();
+      document.getElementById('exDate').value = getRefDate();
+      document.getElementById('exDocNo').value = 'SME-2570-' + String(expenses.length + 1).padStart(3, '0');
+      document.getElementById('gasCodeBlock').textContent = GAS_CODE;
+      populateActivitySelect();
+      setupAutoSync();
+    }
+
+    function saveLocalData() {
+      localStorage.setItem(KEY_ACTIVITIES, JSON.stringify(activities));
+      localStorage.setItem(KEY_EXPENSES, JSON.stringify(expenses));
+    }
+
+    function populateActivitySelect() {
+      const sel = document.getElementById('exCode');
+      sel.innerHTML = activities.map(a =>
+        `<option value="${a.code}">${a.code} — ${a.name} (งบ ${fmtMoney(a.budget)} บาท)</option>`
+      ).join('');
+    }
+
+    function parseMoney(v) {
+      if (typeof v === 'number') return isFinite(v) ? v : 0;
+      const cleaned = String(v ?? '').replace(/,/g, '').replace(/[^\d.-]/g, '');
+      const num = parseFloat(cleaned);
+      return isFinite(num) ? num : 0;
+    }
+
+    function getFieldByKeywords(obj, keywords) {
+      if (!obj || typeof obj !== 'object') return undefined;
+      for (const k of Object.keys(obj)) {
+        const cleanK = String(k).replace(/\s+/g, '').toLowerCase();
+        for (const kw of keywords) {
+          if (cleanK.includes(kw.toLowerCase())) return obj[k];
+        }
+      }
+      return undefined;
+    }
+
+    function normalizeActivity(obj) {
+      const code = String(
+        obj.code ?? obj['รหัสกิจกรรม'] ?? getFieldByKeywords(obj, ['รหัสกิจกรรม', 'รหัส', 'code']) ?? ''
+      ).trim();
+      if (!code || code.includes('รวมทั้งหมด')) return null;
+
+      let rawBudget = obj.budget ?? obj['งบที่ได้รับจัดสรร (บาท)'] ?? obj['งบที่ได้รับจัดสรร'] ?? obj['งบจัดสรร'];
+      if (rawBudget === undefined || rawBudget === '' || rawBudget === null) {
+        rawBudget = getFieldByKeywords(obj, ['งบที่ได้รับจัดสรร', 'งบจัดสรร', 'งบประมาณ', 'budget']);
+      }
+      let budget = parseMoney(rawBudget);
+      // Fallback to default budget for this SME code if sheet returned 0/empty
+      if (!budget) {
+        const def = DEFAULT_ACTIVITIES.find(d => d.code === code);
+        if (def) budget = def.budget;
+      }
+
+      const name = String(
+        obj.name ?? obj['ชื่อกิจกรรมย่อย'] ?? obj['ชื่อกิจกรรม'] ?? getFieldByKeywords(obj, ['ชื่อกิจกรรมย่อย', 'ชื่อกิจกรรม', 'name']) ?? ''
+      ).trim();
+      const owner = String(
+        obj.owner ?? obj['ผู้รับผิดชอบ'] ?? getFieldByKeywords(obj, ['ผู้รับผิดชอบ', 'owner']) ?? ''
+      ).trim();
+      const note = String(
+        obj.note ?? obj['หมายเหตุ'] ?? getFieldByKeywords(obj, ['หมายเหตุ', 'note']) ?? ''
+      ).trim();
+
+      return { code, name, owner, budget, note };
+    }
+
+    function normalizeExpense(obj) {
+      const code = String(obj.code || obj['รหัสกิจกรรม'] || '').trim();
+      const amount = parseMoney(obj.amount ?? obj['จำนวนเงิน (บาท)'] ?? obj['จำนวนเงิน'] ?? 0);
+      if (!code && !amount) return null;
+      const rawDate = obj.date || obj['วันที่'] || obj['วันที่เบิกจ่าย'] || '';
+      const dateStr = rawDate ? String(rawDate).slice(0, 10) : '';
+      const targetsRaw = obj.targets || obj['กลุ่มเป้าหมาย'] || '';
+      const targets = Array.isArray(targetsRaw) ? targetsRaw : String(targetsRaw).split(',').map(s => s.trim()).filter(Boolean);
+      const requester = String(obj.requester || obj['ผู้เบิก'] || obj['ผู้เบิก/หมายเหตุ'] || obj.note || obj['หมายเหตุ'] || '').trim();
+      return {
+        id: obj.id || ('exp_' + Math.random().toString(36).slice(2, 9)),
+        date: dateStr,
+        docNo: String(obj.docNo || obj['เลขที่เอกสาร'] || obj['เลขที่เอกสาร/ใบเบิก'] || '').trim(),
+        code,
+        activityName: String(obj.activityName || obj['ชื่อกิจกรรมย่อย'] || obj['ชื่อกิจกรรม'] || '').trim(),
+        description: String(obj.description || obj['รายการเบิกจ่าย/รายละเอียด'] || obj['รายการเบิกจ่าย/รายละเอียด...'] || obj['รายการ'] || obj['รายละเอียด'] || '').trim(),
+        category: String(obj.category || obj['หมวดรายจ่าย'] || '').trim(),
+        targets,
+        amount,
+        status: String(obj.status || obj['สถานะ'] || 'รอส่งเอกสารสรุป').trim(),
+        requester,
+        note: requester
+      };
+    }
+
+    function setSyncState(state, text) {
+      const dot = document.getElementById('syncDot');
+      dot.className = 'sync-dot ' + (state || '');
+      document.getElementById('syncStatusText').textContent = text;
+    }
+
+    function saveSettings(showMsg) {
+      const url = document.getElementById('gasUrl').value.trim();
+      const auto = document.getElementById('autoSyncToggle').value;
+      const ref = document.getElementById('refDateInput').value || '2026-12-22';
+      localStorage.setItem(KEY_URL, url);
+      localStorage.setItem(KEY_AUTO, auto);
+      localStorage.setItem(KEY_REF, ref);
+      document.getElementById('refDateLabel').textContent = ref;
+      setupAutoSync();
+      renderDashboard();
+      if (showMsg) {
+        document.getElementById('settingsStatusMsg').innerHTML = '<div class="alert-box success">บันทึกการตั้งค่าเรียบร้อยแล้ว</div>';
+        showToast('บันทึกการตั้งค่าเรียบร้อย');
+      }
+    }
+
+    function setupAutoSync() {
+      if (autoSyncTimer) { clearInterval(autoSyncTimer); autoSyncTimer = null; }
+      const sec = Number(localStorage.getItem(KEY_AUTO) || 0);
+      if (sec > 0 && localStorage.getItem(KEY_URL)) {
+        autoSyncTimer = setInterval(() => syncFromSheet(true), sec * 1000);
+      }
+    }
+
+    async function syncFromSheet(silent = false) {
+      const url = (localStorage.getItem(KEY_URL) || document.getElementById('gasUrl').value || '').trim();
+      if (!url) {
+        if (!silent) {
+          showToast('กรุณากรอก Web App URL (/exec) ในหน้าตั้งค่าระบบก่อน');
+          showPage('settings');
+        }
+        return;
+      }
+      setSyncState('busy', 'กำลังดึงข้อมูล...');
+      try {
+        const res = await fetch(url, { method: 'GET' });
+        const data = await res.json();
+        if (!data || data.ok === false) throw new Error(data?.error || 'ตอบกลับไม่สำเร็จ');
+        if (Array.isArray(data.activities) && data.activities.length > 0) {
+          const parsedAct = data.activities.map(normalizeActivity).filter(Boolean);
+          const totalActBudget = parsedAct.reduce((s, a) => s + Number(a.budget || 0), 0);
+          if (parsedAct.length > 0 && totalActBudget > 0) activities = parsedAct;
+        }
+        if (Array.isArray(data.expenses)) {
+          expenses = data.expenses.map(normalizeExpense).filter(Boolean);
+        }
+        saveLocalData();
+        populateActivitySelect();
+        renderAll();
+        const t = new Date().toLocaleTimeString('th-TH');
+        setSyncState('ok', `ซิงค์ล่าสุด ${t}`);
+        if (!silent) {
+          document.getElementById('settingsStatusMsg').innerHTML =
+            `<div class="alert-box success">ดึงข้อมูลสำเร็จ! พบกิจกรรม <strong>${activities.length}</strong> รายการ และรายการเบิกจ่าย <strong>${expenses.length}</strong> รายการ (${t})</div>`;
+          showToast(`ดึงข้อมูลสำเร็จ (${activities.length} กิจกรรม)`);
+        }
+      } catch (err) {
+        setSyncState('err', 'ซิงค์ไม่สำเร็จ');
+        if (!silent) {
+          document.getElementById('settingsStatusMsg').innerHTML =
+            `<div class="alert-box error">ไม่สามารถดึงข้อมูลได้: ${err.message}</div>`;
+          showToast('ดึงข้อมูลไม่สำเร็จ: ' + err.message);
+        }
+      }
+    }
+
+    async function syncToSheet() {
+      const url = (localStorage.getItem(KEY_URL) || document.getElementById('gasUrl').value || '').trim();
+      if (!url) {
+        showToast('กรุณากรอก Web App URL (/exec) ก่อนส่งข้อมูล');
+        showPage('settings');
+        return;
+      }
+      setSyncState('busy', 'กำลังส่งข้อมูล...');
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'syncAll', activities, expenses })
+        });
+        const data = await res.json();
+        if (!data || data.ok === false) throw new Error(data?.error || 'ส่งข้อมูลไม่สำเร็จ');
+        const t = new Date().toLocaleTimeString('th-TH');
+        setSyncState('ok', `ส่งข้อมูลล่าสุด ${t}`);
+        document.getElementById('settingsStatusMsg').innerHTML = `<div class="alert-box success">ส่งข้อมูลขึ้น Google Sheet สำเร็จ (${t})</div>`;
+        showToast('ส่งข้อมูลขึ้น Google Sheet สำเร็จ');
+      } catch (err) {
+        setSyncState('err', 'ส่งข้อมูลไม่สำเร็จ');
+        document.getElementById('settingsStatusMsg').innerHTML = `<div class="alert-box error">ส่งข้อมูลไม่สำเร็จ: ${err.message}</div>`;
+        showToast('ส่งข้อมูลไม่สำเร็จ');
+      }
+    }
+
+    async function handleExpenseSubmit(e) {
+      e.preventDefault();
+      const code = document.getElementById('exCode').value;
+      const act = activities.find(a => a.code === code);
+      const targets = Array.from(document.querySelectorAll('#targetGroup input:checked')).map(el => el.value);
+      const nextSeq = 'SME-2570-' + String(expenses.length + 1).padStart(3, '0');
+      const requesterVal = document.getElementById('exNote').value.trim();
+      const ex = {
+        id: 'exp_' + Date.now(),
+        date: document.getElementById('exDate').value,
+        docNo: nextSeq,
+        code,
+        activityName: act ? act.name : '',
+        description: document.getElementById('exDesc').value.trim(),
+        category: document.getElementById('exCategory').value,
+        targets,
+        amount: Number(document.getElementById('exAmount').value || 0),
+        status: document.getElementById('exStatus').value,
+        requester: requesterVal,
+        note: requesterVal
+      };
+      expenses.unshift(ex);
+      saveLocalData();
+      renderAll();
+      e.target.reset();
+      document.getElementById('exDate').value = getRefDate();
+      showToast('บันทึกรายการเบิกจ่ายเรียบร้อยแล้ว');
+
+      const url = (localStorage.getItem(KEY_URL) || '').trim();
+      if (url) {
+        try {
+          await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'addExpense', expense: ex })
+          });
+          setSyncState('ok', 'ซิงค์รายการใหม่แล้ว');
+        } catch {
+          setSyncState('err', 'บันทึกในเครื่อง (ยังไม่ได้ส่งชีต)');
+        }
+      }
+      showPage('dashboard');
+    }
+
+    function updateExpenseStatus(id, newStatus) {
+      const idx = expenses.findIndex(x => x.id === id);
+      if (idx === -1) return;
+      expenses[idx].status = newStatus;
+      saveLocalData();
+      renderAll();
+      showToast('อัปเดตสถานะเรียบร้อย');
+    }
+
+    function deleteExpense(id) {
+      if (!confirm('ต้องการลบรายการนี้หรือไม่?')) return;
+      expenses = expenses.filter(x => x.id !== id);
+      saveLocalData();
+      renderAll();
+      showToast('ลบรายการเรียบร้อย');
+    }
+
+    function renderDashboard() {
+      const totalBudget = activities.reduce((s, a) => s + Number(a.budget || 0), 0);
+      let totalPaid = 0, totalPending = 0, pendingCount = 0;
+
+      const summaryRows = activities.map(a => {
+        const items = expenses.filter(ex => ex.code === a.code && ex.status !== 'ยกเลิก');
+        const paid = items.filter(ex => ex.status === 'เบิกจ่ายแล้ว').reduce((s, ex) => s + Number(ex.amount || 0), 0);
+        const pending = items.filter(ex => ex.status === 'รอส่งเอกสารสรุป').reduce((s, ex) => s + Number(ex.amount || 0), 0);
+        totalPaid += paid;
+        totalPending += pending;
+        const remain = Number(a.budget || 0) - paid - pending;
+        const pct = a.budget > 0 ? ((paid + pending) / a.budget) * 100 : 0;
+        return { ...a, paid, pending, remain, pct };
+      });
+
+      const pendingItems = expenses.filter(ex => ex.status === 'รอส่งเอกสารสรุป');
+      pendingCount = pendingItems.length;
+      const totalRemain = totalBudget - totalPaid - totalPending;
+
+      document.getElementById('kpiTotal').textContent = fmtMoney(totalBudget);
+      document.getElementById('kpiPaid').textContent = fmtMoney(totalPaid);
+      document.getElementById('kpiPaidPct').textContent = `${totalBudget > 0 ? ((totalPaid / totalBudget) * 100).toFixed(1) : '0.0'}% ของงบรวม`;
+      document.getElementById('kpiPending').textContent = fmtMoney(totalPending);
+      document.getElementById('kpiPendingCount').textContent = `${pendingCount} รายการรอดำเนินการ`;
+      document.getElementById('kpiRemaining').textContent = fmtMoney(totalRemain);
+
+      document.getElementById('summaryTableBody').innerHTML = summaryRows.map(r => `
+        <tr>
+          <td><strong>${r.code}</strong></td>
+          <td>${r.name}</td>
+          <td>${r.owner}</td>
+          <td class="num">${fmtMoney(r.budget)}</td>
+          <td class="num">${fmtMoney(r.paid)}</td>
+          <td class="num">${fmtMoney(r.pending)}</td>
+          <td class="num"><strong>${fmtMoney(r.remain)}</strong></td>
+          <td class="num">${r.pct.toFixed(1)}%</td>
+        </tr>
+      `).join('');
+
+      if (pendingItems.length === 0) {
+        document.getElementById('alertTableBody').innerHTML = `
+          <tr><td colspan="8" style="text-align:center; color:var(--muted); padding:20px;">ไม่มีรายการสถานะ “รอส่งเอกสารสรุป” ในขณะนี้</td></tr>`;
+      } else {
+        document.getElementById('alertTableBody').innerHTML = pendingItems.map(ex => {
+          const days = daysDiffFromRef(ex.date);
+          const isOver = days > 15;
+          const act = activities.find(a => a.code === ex.code);
+          return `
+            <tr class="${isOver ? 'row-danger' : 'row-warn'}">
+              <td>${ex.date || '-'}</td>
+              <td><strong>${ex.code}</strong></td>
+              <td>${act ? act.name : ex.activityName}</td>
+              <td>${ex.description || '-'}</td>
+              <td>${ex.requester || ex.note || '-'}</td>
+              <td class="num">${fmtMoney(ex.amount)}</td>
+              <td class="num"><strong>${days} วัน</strong></td>
+              <td><span class="badge ${isOver ? 'badge-danger' : 'badge-wait'}">${isOver ? 'เกิน 15 วัน' : 'ไม่เกิน 15 วัน'}</span></td>
+            </tr>`;
+        }).join('');
+      }
+
+      renderCharts(summaryRows, totalPaid, totalPending, Math.max(0, totalRemain));
+    }
+
+    function renderCharts(summaryRows, paid, pending, remain) {
+      if (typeof Chart === 'undefined') return;
+      const barCtx = document.getElementById('barChart').getContext('2d');
+      if (barChart) barChart.destroy();
+      barChart = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: summaryRows.map(r => r.code),
+          datasets: [
+            { label: 'งบจัดสรร', data: summaryRows.map(r => r.budget), backgroundColor: '#94a3b8', borderRadius: 4 },
+            { label: 'เบิกจ่ายแล้ว', data: summaryRows.map(r => r.paid), backgroundColor: '#059669', borderRadius: 4 },
+            { label: 'รอส่งเอกสารสรุป', data: summaryRows.map(r => r.pending), backgroundColor: '#f59e0b', borderRadius: 4 },
+            { label: 'คงเหลือ', data: summaryRows.map(r => Math.max(0, r.remain)), backgroundColor: '#1d4ed8', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'top' } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+
+      const donutCtx = document.getElementById('donutChart').getContext('2d');
+      if (donutChart) donutChart.destroy();
+      donutChart = new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['เบิกจ่ายแล้ว', 'รอส่งเอกสารสรุป', 'คงเหลือสุทธิ'],
+          datasets: [{
+            data: [paid, pending, remain],
+            backgroundColor: ['#059669', '#f59e0b', '#1d4ed8']
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom' } }
+        }
+      });
+    }
+
+    function renderHistory() {
+      const q = (document.getElementById('historySearch').value || '').toLowerCase();
+      const status = document.getElementById('historyStatusFilter').value;
+      const filtered = expenses.filter(ex => {
+        if (status && ex.status !== status) return false;
+        if (!q) return true;
+        return [ex.code, ex.docNo, ex.description, ex.activityName, ex.requester || ex.note || '', (ex.targets || []).join(' ')].join(' ').toLowerCase().includes(q);
+      });
+      if (filtered.length === 0) {
+        document.getElementById('historyTableBody').innerHTML =
+          `<tr><td colspan="9" style="text-align:center; color:var(--muted); padding:20px;">ไม่พบรายการเบิกจ่าย</td></tr>`;
+        return;
+      }
+      document.getElementById('historyTableBody').innerHTML = filtered.map(ex => `
+        <tr>
+          <td>${ex.date || '-'}</td>
+          <td>${ex.docNo || '-'}</td>
+          <td><strong>${ex.code}</strong></td>
+          <td>${ex.description || '-'}</td>
+          <td>${(ex.targets || []).join(', ') || '-'}</td>
+          <td>${ex.requester || ex.note || '-'}</td>
+          <td class="num">${fmtMoney(ex.amount)}</td>
+          <td>
+            <select onchange="updateExpenseStatus('${ex.id}', this.value)" style="width:auto; padding:4px 8px; font-size:0.82rem;">
+              <option value="รอส่งเอกสารสรุป" ${ex.status === 'รอส่งเอกสารสรุป' ? 'selected' : ''}>รอส่งเอกสารสรุป</option>
+              <option value="เบิกจ่ายแล้ว" ${ex.status === 'เบิกจ่ายแล้ว' ? 'selected' : ''}>เบิกจ่ายแล้ว</option>
+              <option value="ยกเลิก" ${ex.status === 'ยกเลิก' ? 'selected' : ''}>ยกเลิก</option>
+            </select>
+          </td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteExpense('${ex.id}')">ลบ</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function renderActivities() {
+      document.getElementById('activitiesTableBody').innerHTML = activities.map(a => `
+        <tr>
+          <td><strong>${a.code}</strong></td>
+          <td>${a.name}</td>
+          <td>${a.owner}</td>
+          <td class="num">${fmtMoney(a.budget)}</td>
+          <td>${a.note || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderHistory();
+      renderActivities();
+    }
+
+    function copyGasCode() {
+      navigator.clipboard.writeText(GAS_CODE).then(() => showToast('คัดลอกโค้ด Apps Script เรียบร้อย'));
+    }
+
+    function downloadText(filename, content, mime) {
+      const blob = new Blob([content], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function exportSummaryCSV() {
+      const header = ['รหัสกิจกรรม', 'ชื่อกิจกรรมย่อย', 'ผู้รับผิดชอบ', 'งบจัดสรร', 'เบิกจ่ายแล้ว', 'รอส่งเอกสารสรุป', 'คงเหลือ'];
+      const rows = activities.map(a => {
+        const items = expenses.filter(ex => ex.code === a.code && ex.status !== 'ยกเลิก');
+        const paid = items.filter(ex => ex.status === 'เบิกจ่ายแล้ว').reduce((s, ex) => s + Number(ex.amount || 0), 0);
+        const pending = items.filter(ex => ex.status === 'รอส่งเอกสารสรุป').reduce((s, ex) => s + Number(ex.amount || 0), 0);
+        return [a.code, `"${a.name}"`, `"${a.owner}"`, a.budget, paid, pending, a.budget - paid - pending].join(',');
+      });
+      downloadText('SME_Budget_Summary.csv', '\uFEFF' + [header.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
+    }
+
+    function exportExpensesCSV() {
+      const header = ['วันที่', 'เลขที่เอกสาร', 'รหัสกิจกรรม', 'รายละเอียด', 'กลุ่มเป้าหมาย', 'จำนวนเงิน', 'สถานะ', 'ผู้เบิก'];
+      const rows = expenses.map(ex => [
+        ex.date, `"${ex.docNo}"`, ex.code, `"${ex.description}"`,
+        `"${(ex.targets || []).join(', ')}"`, ex.amount, ex.status, `"${ex.note}"`
+      ].join(','));
+      downloadText('SME_Expenses.csv', '\uFEFF' + [header.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
+    }
+
+    function exportBackupJSON() {
+      downloadText('SME_Budget_Backup.json', JSON.stringify({ exportedAt: new Date().toISOString(), activities, expenses }, null, 2), 'application/json');
+    }
+
+    // Init
+    loadLocalData();
+    renderAll();
+    const initHash = (window.location.hash || '#dashboard').replace('#', '');
+    if (PAGE_TITLES[initHash]) showPage(initHash);
+  </script>
+</body>
+</html>
