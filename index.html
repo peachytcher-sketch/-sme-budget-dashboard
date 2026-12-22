@@ -536,6 +536,7 @@
                 <thead>
                   <tr>
                     <th>วันที่ดำเนินการ</th>
+                    <th>วันจัดกิจกรรม</th>
                     <th>รหัส</th>
                     <th>กิจกรรม</th>
                     <th>รายการ</th>
@@ -601,6 +602,14 @@
                   <label for="exNote">ผู้เบิก</label>
                   <input type="text" id="exNote" placeholder="ระบุชื่อผู้เบิกหรือผู้รับผิดชอบ" />
                 </div>
+                <div class="form-group">
+                  <label for="exEventStart">วันเริ่มต้นกิจกรรม</label>
+                  <input type="date" id="exEventStart" />
+                </div>
+                <div class="form-group">
+                  <label for="exEventEnd">วันสิ้นสุดกิจกรรม</label>
+                  <input type="date" id="exEventEnd" />
+                </div>
                 <div class="form-group full">
                   <label>กลุ่มเป้าหมาย (เลือกได้หลายรายการ)</label>
                   <div class="chip-group" id="targetGroup">
@@ -645,6 +654,7 @@
                 <thead>
                   <tr>
                     <th>วันที่</th>
+                    <th>วันจัดกิจกรรม</th>
                     <th>เลขที่เอกสาร</th>
                     <th>รหัส</th>
                     <th>รายการ</th>
@@ -795,21 +805,23 @@ function doPost(e) {
         ex.date || '', ex.docNo || seqNo, ex.code || '', ex.activityName || '',
         ex.description || '', ex.category || '',
         Array.isArray(ex.targets) ? ex.targets.join(', ') : (ex.targets || ''),
-        Number(ex.amount || 0), ex.status || 'รอส่งเอกสารสรุป', ex.requester || ex.note || ''
+        Number(ex.amount || 0), ex.status || 'รอส่งเอกสารสรุป', ex.requester || ex.note || '',
+        ex.eventStartDate || '', ex.eventEndDate || ''
       ]);
       return jsonResponse_({ ok: true, message: 'เพิ่มรายการเบิกจ่ายเรียบร้อย', docNo: seqNo });
     }
     if (Array.isArray(body.expenses)) {
       const sheet = ss.getSheetByName(SHEET_EXPENSES);
       const lastRow = sheet.getLastRow();
-      if (lastRow > 1) sheet.getRange(2, 1, lastRow - 1, 10).clearContent();
+      if (lastRow > 1) sheet.getRange(2, 1, lastRow - 1, 12).clearContent();
       const rows = body.expenses.map(ex => [
         ex.date || '', ex.docNo || '', ex.code || '', ex.activityName || '',
         ex.description || '', ex.category || '',
         Array.isArray(ex.targets) ? ex.targets.join(', ') : (ex.targets || ''),
-        Number(ex.amount || 0), ex.status || 'รอส่งเอกสารสรุป', ex.note || ''
+        Number(ex.amount || 0), ex.status || 'รอส่งเอกสารสรุป', ex.requester || ex.note || '',
+        ex.eventStartDate || '', ex.eventEndDate || ''
       ]);
-      if (rows.length > 0) sheet.getRange(2, 1, rows.length, 10).setValues(rows);
+      if (rows.length > 0) sheet.getRange(2, 1, rows.length, 12).setValues(rows);
     }
     return jsonResponse_({ ok: true, message: 'ซิงค์ข้อมูลสำเร็จ', time: new Date().toISOString() });
   } catch (err) {
@@ -989,15 +1001,55 @@ function jsonResponse_(obj) {
       return { code, name, owner, budget, note };
     }
 
+    function formatDateSafe(v) {
+      if (!v) return '';
+      if (v instanceof Date && !isNaN(v.getTime())) {
+        const y = v.getFullYear();
+        const m = String(v.getMonth() + 1).padStart(2, '0');
+        const d = String(v.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      const str = String(v).trim();
+      // Match ISO string with UTC/Z or timezone offset (e.g. 2026-10-31T17:00:00.000Z)
+      const isoMatch = str.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})/);
+      if (isoMatch) {
+        const d = new Date(str);
+        if (!isNaN(d.getTime())) {
+          // If it's midnight UTC (T00:00:00Z), keep the calendar date part directly; otherwise convert to local (+07)
+          if (str.includes('T00:00:00.000Z') || str.includes('T00:00:00Z')) {
+            return isoMatch[1];
+          }
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          return `${y}-${m}-${day}`;
+        }
+      }
+      const ymdMatch = str.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (ymdMatch) return ymdMatch[1];
+      return str.slice(0, 10);
+    }
+
+    function formatEventRange(start, end) {
+      const s = formatDateSafe(start);
+      const e = formatDateSafe(end);
+      if (s && e) return s === e ? s : `${s} ถึง ${e}`;
+      if (s) return `เริ่ม ${s}`;
+      if (e) return `ถึง ${e}`;
+      return '-';
+    }
+
     function normalizeExpense(obj) {
       const code = String(obj.code || obj['รหัสกิจกรรม'] || '').trim();
       const amount = parseMoney(obj.amount ?? obj['จำนวนเงิน (บาท)'] ?? obj['จำนวนเงิน'] ?? 0);
       if (!code && !amount) return null;
       const rawDate = obj.date || obj['วันที่'] || obj['วันที่เบิกจ่าย'] || '';
-      const dateStr = rawDate ? String(rawDate).slice(0, 10) : '';
+      const dateStr = formatDateSafe(rawDate);
       const targetsRaw = obj.targets || obj['กลุ่มเป้าหมาย'] || '';
       const targets = Array.isArray(targetsRaw) ? targetsRaw : String(targetsRaw).split(',').map(s => s.trim()).filter(Boolean);
       const requester = String(obj.requester || obj['ผู้เบิก'] || obj['ผู้เบิก/หมายเหตุ'] || obj.note || obj['หมายเหตุ'] || '').trim();
+      const rawStart = obj.eventStartDate || obj['วันเริ่มต้นกิจกรรม'] || obj['วันเริ่มกิจกรรม'] || '';
+      const rawEnd = obj.eventEndDate || obj['วันสิ้นสุดกิจกรรม'] || obj['วันจบกิจกรรม'] || '';
       return {
         id: obj.id || ('exp_' + Math.random().toString(36).slice(2, 9)),
         date: dateStr,
@@ -1010,7 +1062,9 @@ function jsonResponse_(obj) {
         amount,
         status: String(obj.status || obj['สถานะ'] || 'รอส่งเอกสารสรุป').trim(),
         requester,
-        note: requester
+        note: requester,
+        eventStartDate: formatDateSafe(rawStart),
+        eventEndDate: formatDateSafe(rawEnd)
       };
     }
 
@@ -1120,6 +1174,8 @@ function jsonResponse_(obj) {
       const targets = Array.from(document.querySelectorAll('#targetGroup input:checked')).map(el => el.value);
       const nextSeq = 'SME-2570-' + String(expenses.length + 1).padStart(3, '0');
       const requesterVal = document.getElementById('exNote').value.trim();
+      const eventStartDate = document.getElementById('exEventStart').value || '';
+      const eventEndDate = document.getElementById('exEventEnd').value || '';
       const ex = {
         id: 'exp_' + Date.now(),
         date: document.getElementById('exDate').value,
@@ -1132,7 +1188,9 @@ function jsonResponse_(obj) {
         amount: Number(document.getElementById('exAmount').value || 0),
         status: document.getElementById('exStatus').value,
         requester: requesterVal,
-        note: requesterVal
+        note: requesterVal,
+        eventStartDate,
+        eventEndDate
       };
       expenses.unshift(ex);
       saveLocalData();
@@ -1215,7 +1273,7 @@ function jsonResponse_(obj) {
 
       if (pendingItems.length === 0) {
         document.getElementById('alertTableBody').innerHTML = `
-          <tr><td colspan="8" style="text-align:center; color:var(--muted); padding:20px;">ไม่มีรายการสถานะ “รอส่งเอกสารสรุป” ในขณะนี้</td></tr>`;
+          <tr><td colspan="9" style="text-align:center; color:var(--muted); padding:20px;">ไม่มีรายการสถานะ “รอส่งเอกสารสรุป” ในขณะนี้</td></tr>`;
       } else {
         document.getElementById('alertTableBody').innerHTML = pendingItems.map(ex => {
           const days = daysDiffFromRef(ex.date);
@@ -1224,6 +1282,7 @@ function jsonResponse_(obj) {
           return `
             <tr class="${isOver ? 'row-danger' : 'row-warn'}">
               <td>${ex.date || '-'}</td>
+              <td>${formatEventRange(ex.eventStartDate, ex.eventEndDate)}</td>
               <td><strong>${ex.code}</strong></td>
               <td>${act ? act.name : ex.activityName}</td>
               <td>${ex.description || '-'}</td>
@@ -1286,16 +1345,17 @@ function jsonResponse_(obj) {
       const filtered = expenses.filter(ex => {
         if (status && ex.status !== status) return false;
         if (!q) return true;
-        return [ex.code, ex.docNo, ex.description, ex.activityName, ex.requester || ex.note || '', (ex.targets || []).join(' ')].join(' ').toLowerCase().includes(q);
+        return [ex.code, ex.docNo, ex.description, ex.activityName, ex.requester || ex.note || '', ex.eventStartDate || '', ex.eventEndDate || '', (ex.targets || []).join(' ')].join(' ').toLowerCase().includes(q);
       });
       if (filtered.length === 0) {
         document.getElementById('historyTableBody').innerHTML =
-          `<tr><td colspan="9" style="text-align:center; color:var(--muted); padding:20px;">ไม่พบรายการเบิกจ่าย</td></tr>`;
+          `<tr><td colspan="10" style="text-align:center; color:var(--muted); padding:20px;">ไม่พบรายการเบิกจ่าย</td></tr>`;
         return;
       }
       document.getElementById('historyTableBody').innerHTML = filtered.map(ex => `
         <tr>
           <td>${ex.date || '-'}</td>
+          <td>${formatEventRange(ex.eventStartDate, ex.eventEndDate)}</td>
           <td>${ex.docNo || '-'}</td>
           <td><strong>${ex.code}</strong></td>
           <td>${ex.description || '-'}</td>
@@ -1357,10 +1417,10 @@ function jsonResponse_(obj) {
     }
 
     function exportExpensesCSV() {
-      const header = ['วันที่', 'เลขที่เอกสาร', 'รหัสกิจกรรม', 'รายละเอียด', 'กลุ่มเป้าหมาย', 'จำนวนเงิน', 'สถานะ', 'ผู้เบิก'];
+      const header = ['วันที่', 'วันเริ่มต้นกิจกรรม', 'วันสิ้นสุดกิจกรรม', 'เลขที่เอกสาร', 'รหัสกิจกรรม', 'รายละเอียด', 'กลุ่มเป้าหมาย', 'จำนวนเงิน', 'สถานะ', 'ผู้เบิก'];
       const rows = expenses.map(ex => [
-        ex.date, `"${ex.docNo}"`, ex.code, `"${ex.description}"`,
-        `"${(ex.targets || []).join(', ')}"`, ex.amount, ex.status, `"${ex.note}"`
+        ex.date, ex.eventStartDate || '', ex.eventEndDate || '', `"${ex.docNo}"`, ex.code, `"${ex.description}"`,
+        `"${(ex.targets || []).join(', ')}"`, ex.amount, ex.status, `"${ex.requester || ex.note || ''}"`
       ].join(','));
       downloadText('SME_Expenses.csv', '\uFEFF' + [header.join(','), ...rows].join('\n'), 'text/csv;charset=utf-8');
     }
