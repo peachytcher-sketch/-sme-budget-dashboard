@@ -747,6 +747,7 @@
 
   <script>
     const STORAGE_PREFIX = 'sme_budget_v3_2026_';
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxEyq8n5AmUpzQkxtQ4vVmdibviCU46gRTFFO-E4b-JeCwb-VpOk35et3W9FK7CxR-P/exec';
     const KEY_URL = STORAGE_PREFIX + 'gas_url';
     const KEY_AUTO = STORAGE_PREFIX + 'auto_sync';
     const KEY_REF = STORAGE_PREFIX + 'ref_date';
@@ -930,7 +931,12 @@ function jsonResponse_(obj) {
       } catch {
         expenses = [];
       }
-      document.getElementById('gasUrl').value = localStorage.getItem(KEY_URL) || '';
+      const savedUrl = localStorage.getItem(KEY_URL);
+      const initialUrl = (savedUrl !== null ? savedUrl : DEFAULT_GAS_URL).trim();
+      if (savedUrl === null && DEFAULT_GAS_URL) {
+        localStorage.setItem(KEY_URL, DEFAULT_GAS_URL);
+      }
+      document.getElementById('gasUrl').value = initialUrl;
       document.getElementById('autoSyncToggle').value = localStorage.getItem(KEY_AUTO) || 'off';
       document.getElementById('refDateInput').value = getRefDate();
       document.getElementById('refDateLabel').textContent = getRefDate();
